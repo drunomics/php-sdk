@@ -374,6 +374,11 @@ final class SkillProvider
             return $byExtension[$extension];
         }
 
+        // ext-fileinfo is optional.
+        if (!class_exists(\finfo::class)) {
+            return 'application/octet-stream';
+        }
+
         $finfo = new \finfo(\FILEINFO_MIME_TYPE);
         $detected = $finfo->file($path);
 
