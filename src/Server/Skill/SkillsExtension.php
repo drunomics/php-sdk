@@ -19,7 +19,7 @@ use Mcp\Server\Handler\Request\Skills\GetSkillHandler;
 use Mcp\Server\Handler\Request\Skills\ListSkillsHandler;
 
 /**
- * Serves `skills/list` and `skills/get` from a {@see SkillRegistry}.
+ * Serves `skills/list` and `skills/get` from a {@see SkillSourceInterface}.
  *
  * Enable it with {@see \Mcp\Server\Builder::addSkillsFromDirectory()}, which builds and owns the
  * registry. Or pass your own registry to {@see \Mcp\Server\Builder::enableExtension()} and fill it
@@ -33,7 +33,7 @@ final class SkillsExtension implements ServerExtensionInterface
     private readonly McpSkills $schema;
 
     public function __construct(
-        private readonly SkillRegistry $registry,
+        private readonly SkillSourceInterface $registry,
         private readonly int $pageSize = 20,
     ) {
         if ($pageSize < 1) {

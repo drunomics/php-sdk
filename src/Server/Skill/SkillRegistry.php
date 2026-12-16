@@ -23,7 +23,7 @@ use Mcp\Schema\Extension\Skills\Skill;
  *
  * @author Johannes Wachter <johannes@sulu.io>
  */
-final class SkillRegistry
+final class SkillRegistry implements SkillSourceInterface
 {
     /**
      * @var array<string, Skill>

@@ -19,7 +19,7 @@ use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Exception\InvalidCursorException;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
 use Mcp\Server\Session\SessionInterface;
-use Mcp\Server\Skill\SkillRegistry;
+use Mcp\Server\Skill\SkillSourceInterface;
 
 /**
  * @implements RequestHandlerInterface<ListSkillsResult>
@@ -29,7 +29,7 @@ use Mcp\Server\Skill\SkillRegistry;
 final class ListSkillsHandler implements RequestHandlerInterface
 {
     public function __construct(
-        private readonly SkillRegistry $registry,
+        private readonly SkillSourceInterface $registry,
         private readonly int $pageSize = 20,
     ) {
         if ($pageSize < 1) {

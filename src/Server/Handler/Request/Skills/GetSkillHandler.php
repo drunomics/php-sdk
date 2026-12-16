@@ -18,7 +18,7 @@ use Mcp\Schema\JsonRpc\Response;
 use Mcp\Server\Exception\InvalidArgumentException;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
 use Mcp\Server\Session\SessionInterface;
-use Mcp\Server\Skill\SkillRegistry;
+use Mcp\Server\Skill\SkillSourceInterface;
 
 /**
  * @implements RequestHandlerInterface<GetSkillResult>
@@ -28,7 +28,7 @@ use Mcp\Server\Skill\SkillRegistry;
 final class GetSkillHandler implements RequestHandlerInterface
 {
     public function __construct(
-        private readonly SkillRegistry $registry,
+        private readonly SkillSourceInterface $registry,
     ) {
     }
 

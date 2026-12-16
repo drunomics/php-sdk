@@ -307,14 +307,39 @@ throws if a skill exceeds either.
 Parsing `SKILL.md` frontmatter requires the [`symfony/yaml`][symfony-yaml]
 component, which is a dependency of this SDK.
 
+### Skills registered from code
+
+Skills that live in a database, or differ per user, come from a skill catalog.
+`addSkillCatalog()` asks it on every request:
+
+```php
+$server = Server::builder()
+    ->setServerInfo('Knowledge Base', '1.0.0')
+    ->addSkillCatalog(new PageSkillCatalog())
+    ->build();
+```
+
+A catalog implements `SkillCatalogInterface`:
+
+- `all()` returns the skills to list. The list may be partial.
+- `get($uri)` returns the skill whose `SKILL.md` is at `$uri`, or `null`.
+- `getUriPrefix()` returns the URI prefix of its files, e.g. `skill://kb/`.
+- `read($uri)` returns the contents of a file below that prefix, or `null`.
+  The bytes must match the digest in the skill's entry.
+
+The catalog's files are served through `resources/read` only. They are not
+listed by `resources/list`. Directory skills and catalogs can be combined.
+
 ### Server-side classes
 
 | Class | Purpose |
 | --- | --- |
 | `McpSkills` | Schema side of the extension: `EXTENSION_ID`, `MIME_TYPE`, `URI_SCHEME`, `ENTRY_POINT`, `META_PREFIX` constants, the capability payload and the two messages. |
-| `SkillsExtension` | Server side: answers `skills/list` and `skills/get` from a `SkillRegistry`. |
+| `SkillsExtension` | Server side: answers `skills/list` and `skills/get` from a `SkillSourceInterface`. |
 | `SkillProvider` | Walks a directory and registers each skill (and its files) as `skill://` resources, recording each skill's manifest in a `SkillRegistry`. |
-| `SkillRegistry` | The skills a server serves, keyed by `SKILL.md` URI; backs `skills/list`/`skills/get`. |
+| `SkillRegistry` | The directory skills a server serves, keyed by `SKILL.md` URI. |
+| `SkillCatalogInterface` | Skills registered from code; also serves their files. |
+| `ChainSkillSource` | Combines the directory skills and every catalog. |
 | `FrontmatterParser` | Splits a `SKILL.md` into its YAML frontmatter and markdown body. |
 | `SkillMetadata` | Value object for parsed frontmatter: `name`, `description`, `extra`. |
 | `Skill` | One `skills/list`/`skills/get` entry: `uri`, `frontmatter`, `resources`. |

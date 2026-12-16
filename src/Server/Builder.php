@@ -52,6 +52,7 @@ use Mcp\Server\Handler\ElementHandlerInterface;
 use Mcp\Server\Handler\Notification\NotificationHandlerInterface;
 use Mcp\Server\Handler\PromptHandlerInterface;
 use Mcp\Server\Handler\Request\RequestHandlerInterface;
+use Mcp\Server\Handler\Request\Skills\ReadSkillFileHandler;
 use Mcp\Server\Handler\ResourceHandlerInterface;
 use Mcp\Server\Handler\ResourceTemplateHandlerInterface;
 use Mcp\Server\Handler\ToolHandlerInterface;
@@ -62,6 +63,8 @@ use Mcp\Server\Session\SessionLockInterface;
 use Mcp\Server\Session\SessionManager;
 use Mcp\Server\Session\SessionManagerInterface;
 use Mcp\Server\Session\SessionStoreInterface;
+use Mcp\Server\Skill\ChainSkillSource;
+use Mcp\Server\Skill\SkillCatalogInterface;
 use Mcp\Server\Skill\SkillProvider;
 use Mcp\Server\Skill\SkillRegistry;
 use Mcp\Server\Skill\SkillsExtension;
@@ -278,6 +281,11 @@ final class Builder
      * called at least once, shared across calls so multiple directories accumulate into one extension.
      */
     private ?SkillRegistry $skillRegistry = null;
+
+    /**
+     * Every skill source of the {@see McpSkills} extension, once a skill source was added.
+     */
+    private ?ChainSkillSource $skillSources = null;
 
     /**
      * @var LoaderInterface[]
@@ -557,12 +565,39 @@ final class Builder
     {
         if (null === $this->skillRegistry) {
             $this->skillRegistry = new SkillRegistry();
-            $this->enableExtension(new SkillsExtension($this->skillRegistry));
+            $this->skillSources()->add($this->skillRegistry);
         }
 
         ($provider ?? new SkillProvider())->registerInto($this, $this->skillRegistry, $directory);
 
         return $this;
+    }
+
+    /**
+     * Serves skills registered from code (SEP-2640).
+     *
+     * Enables the {@see McpSkills} extension (unless already enabled). The catalog answers
+     * `skills/list`, `skills/get` and `resources/read` below its URI prefix on every request.
+     */
+    public function addSkillCatalog(SkillCatalogInterface $catalog): self
+    {
+        $this->skillSources()->add($catalog);
+        $this->requestHandlers[] = new ReadSkillFileHandler($catalog);
+
+        return $this;
+    }
+
+    /**
+     * Returns the skill sources, enabling the skills extension on first use.
+     */
+    private function skillSources(): ChainSkillSource
+    {
+        if (null === $this->skillSources) {
+            $this->skillSources = new ChainSkillSource();
+            $this->enableExtension(new SkillsExtension($this->skillSources));
+        }
+
+        return $this->skillSources;
     }
 
     /**
