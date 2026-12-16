@@ -1172,6 +1172,8 @@ final class Builder
             $this->gcDivisor,
         );
 
+        $this->assertNoResourceOnSkillUris();
+
         // ExplicitElementLoader and ReflectedElementLoader run before DiscoveryLoader so manual entries are seen first;
         // DiscoveryLoader's identity check then preserves them against same-name discovered entries.
         $loaders = [
@@ -1277,6 +1279,30 @@ final class Builder
      * the load, so they are advertised from the configured sources instead — opaque sources (custom
      * loaders, discovery) advertise all kinds, and over-advertising is harmless per MCP semantics.
      */
+    /**
+     * Throws when a resource is added on a URI that serves a skill file.
+     *
+     * The later registration would replace the skill file, so `resources/read` would no longer
+     * match the digest `skills/list` and `skills/get` advertise.
+     */
+    private function assertNoResourceOnSkillUris(): void
+    {
+        if (null === $this->skillRegistry) {
+            return;
+        }
+
+        $uris = array_column($this->resources, 'uri');
+        foreach ($this->explicitResources as $resource) {
+            $uris[] = $resource['definition']->uri;
+        }
+
+        foreach (array_count_values($uris) as $uri => $count) {
+            if ($count > 1 && $this->skillRegistry->isServed((string) $uri)) {
+                throw new LogicException(\sprintf('The resource %s is also a skill file. Skill URIs cannot be registered again.', $uri));
+            }
+        }
+    }
+
     private function detectCapabilities(RegistryInterface $registry, bool $eagerlyLoaded): ServerCapabilities
     {
         // Only the bus delivers list changes, and only if the registry publishes to it.

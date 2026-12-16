@@ -14,8 +14,11 @@ namespace Mcp\Tests\Unit\Server\Skill;
 use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Extension\Skills\McpSkills;
 use Mcp\Schema\RequestMeta;
+use Mcp\Schema\ResourceDefinition;
 use Mcp\Schema\ServerCapabilities;
+use Mcp\Server\ClientGateway;
 use Mcp\Server\Exception\LogicException;
+use Mcp\Server\Handler\ResourceHandlerInterface;
 use Mcp\Server\Server;
 use Mcp\Server\Skill\SkillRegistry;
 use Mcp\Server\Skill\SkillsExtension;
@@ -163,6 +166,41 @@ class SkillsDispatchTest extends TestCase
         }
 
         $this->assertStringContainsString('"metadata":{}', $json);
+    }
+
+    #[TestDox('a manual resource on a skill URI is rejected, whichever is added first')]
+    public function testManualResourceOnASkillUriIsRejected(): void
+    {
+        $builder = Server::builder()
+            ->setServerInfo('test-server', '1.0.0')
+            ->addSkillsFromDirectory(self::FIXTURES)
+            ->addResource(static fn (): string => 'manual', 'skill://code-review/SKILL.md');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('skill://code-review/SKILL.md');
+
+        $builder->buildStateless([ProtocolVersion::V2026_07_28]);
+    }
+
+    #[TestDox('an explicit resource definition on a skill URI is rejected')]
+    public function testExplicitResourceOnASkillUriIsRejected(): void
+    {
+        $handler = new class implements ResourceHandlerInterface {
+            public function read(string $uri, ClientGateway $gateway): mixed
+            {
+                return 'manual';
+            }
+        };
+
+        $builder = Server::builder()
+            ->setServerInfo('test-server', '1.0.0')
+            ->add(new ResourceDefinition('skill://code-review/SKILL.md', 'manual'), $handler)
+            ->addSkillsFromDirectory(self::FIXTURES);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('skill://code-review/SKILL.md');
+
+        $builder->buildStateless([ProtocolVersion::V2026_07_28]);
     }
 
     private static function protocol(): StatelessProtocol
