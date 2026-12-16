@@ -282,15 +282,22 @@ final class SkillProvider
         }
 
         $builder->addResource(
-            static function () use ($absolute, $uri, $digest): \SplFileInfo {
+            static function () use ($absolute, $uri, $digest, $mimeType): string|array {
                 // The manifest was built once. Serving bytes that no longer match its digest would make
                 // every host fail the verification, and a refresh through skills/get cannot fix that
                 // until the server restarts, so the read says so instead.
-                if (!is_file($absolute) || 'sha256:'.hash_file('sha256', $absolute) !== $digest) {
+                // The bytes that are hashed are the bytes that are sent, so a file replaced in between
+                // cannot slip through.
+                $bytes = is_file($absolute) ? file_get_contents($absolute) : false;
+                if (false === $bytes || 'sha256:'.hash('sha256', $bytes) !== $digest) {
                     throw new ResourceReadException(\sprintf('The file behind "%s" changed or went missing since the skill was registered. Restart the server to serve the new version.', $uri));
                 }
 
-                return new \SplFileInfo($absolute);
+                if (str_contains($mimeType, 'text')) {
+                    return $bytes;
+                }
+
+                return ['blob' => base64_encode($bytes), 'mimeType' => $mimeType];
             },
             $uri,
             name: $name,

@@ -95,9 +95,8 @@ class SkillProviderTest extends TestCase
         $this->assertIsArray($codeReview->resources);
 
         $resource = $this->resourceByUri($builder, $codeReview->uri);
-        /** @var \SplFileInfo $file */
-        $file = ($resource['handler'])();
-        $served = (string) file_get_contents($file->getPathname());
+        $served = ($resource['handler'])();
+        $this->assertIsString($served);
 
         $manifestEntry = array_values(array_filter($codeReview->resources, static fn (SkillResource $r) => $r->uri === $codeReview->uri))[0];
         $this->assertSame('sha256:'.hash('sha256', $served), $manifestEntry->digest);
@@ -368,10 +367,9 @@ class SkillProviderTest extends TestCase
             foreach ($listed as $uri) {
                 $this->assertDoesNotMatchRegularExpression('/[ #]/', $uri);
                 $resource = $this->resourceByUri($builder, $uri);
-                $file = ($resource['handler'])();
-                $this->assertInstanceOf(\SplFileInfo::class, $file);
-                $this->assertFileExists($file->getPathname());
+                $this->assertIsString(($resource['handler'])());
             }
+            $this->assertSame('one', ($this->resourceByUri($builder, 'skill://encoded/my%20docs/a%20b.md')['handler'])());
         } finally {
             $this->removeDir($dir);
         }
@@ -456,6 +454,30 @@ class SkillProviderTest extends TestCase
         }
     }
 
+    public function testServesANonTextFileAsABlobOfTheHashedBytes(): void
+    {
+        $dir = $this->makeTempDir();
+        $skillDir = $this->writeSkill($dir, 'binary', "name: binary\ndescription: Ships a binary file.");
+        $bytes = "\x89PNG\r\n\x1a\n\x00\xff";
+        file_put_contents($skillDir.'/logo.png', $bytes);
+
+        try {
+            $builder = Server::builder();
+            $skills = (new SkillProvider())->registerInto($builder, new SkillRegistry(), $dir);
+            $resource = $this->resourceByUri($builder, 'skill://binary/logo.png');
+
+            $served = ($resource['handler'])();
+
+            $this->assertIsArray($served);
+            $this->assertSame($bytes, base64_decode($served['blob'], true));
+            $this->assertIsArray($skills[0]->resources);
+            $entry = array_values(array_filter($skills[0]->resources, static fn (SkillResource $r): bool => 'skill://binary/logo.png' === $r->uri))[0];
+            $this->assertSame('sha256:'.hash('sha256', $bytes), $entry->digest);
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
     public function testRefusesToServeAFileThatChangedSinceRegistration(): void
     {
         $dir = $this->makeTempDir();
@@ -467,7 +489,7 @@ class SkillProviderTest extends TestCase
             (new SkillProvider())->registerInto($builder, new SkillRegistry(), $dir);
             $resource = $this->resourceByUri($builder, 'skill://changing/guide.md');
 
-            $this->assertInstanceOf(\SplFileInfo::class, ($resource['handler'])());
+            $this->assertSame('before', ($resource['handler'])());
 
             file_put_contents($skillDir.'/guide.md', 'after');
 
